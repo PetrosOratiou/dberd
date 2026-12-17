@@ -829,6 +829,44 @@ document.addEventListener('keydown', (e) => {
     let png = null;
     let note = window.__exports ? `exports: mermaid ${window.__exports.mermaid.length}, dbml ${window.__exports.dbml.length}, md ${window.__exports.markdown.length}, svg ${window.__exports.svg} chars` : '';
     if (dev.pngOut) png = await diagram.exportPng(2);
+    if (dev.data) {
+      const t0 = performance.now();
+      await openData(dev.data.table);
+      const r = {};
+      r.first = { ms: Math.round(performance.now() - t0), rows: dataTable.rows.length, total: dataTable.total, columns: dataTable.columns.length, error: dataTable.error };
+      if (dev.data.page) { await new Promise((ok) => { dataTable.goTo(dev.data.page - 1); setTimeout(ok, 1500); }); r.page = { page: dataTable.page + 1, firstRowNum: $('#data-table tbody td').textContent, rows: dataTable.rows.length }; }
+      if (dev.data.search) {
+        const input = $('#data-table .dt-search');
+        input.value = dev.data.search;
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await new Promise((ok) => setTimeout(ok, 1500));
+        r.search = { total: dataTable.total, rows: dataTable.rows.length, marks: $$('#data-table mark').length, message: $('#data-table .dt-message').hidden ? '' : $('#data-table .dt-message').textContent };
+      }
+      if (dev.data.ui) {
+        dataDlg.close();
+        const u = {};
+        const key = (k, opts = {}) => { const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts }); (document.activeElement || document).dispatchEvent(ev); return ev; };
+        revealTable(dev.data.table);
+        $('#details-body [data-act="data"]').click();
+        await new Promise((ok) => setTimeout(ok, 1200));
+        u.buttonOpens = dataDlg.open && dataTable.rows.length > 0;
+        $('#btn-data-close').focus();
+        key('f', { ctrlKey: true }); u.ctrlF_focusesSearch = document.activeElement === $('#data-table .dt-search');
+        const search = $('#data-table .dt-search');
+        search.value = 'x';
+        const esc1 = key('Escape'); u.escClearsSearch = search.value === '' && esc1.defaultPrevented && dataDlg.open;
+        const before = dataTable.seq; key('r', { ctrlKey: true }); u.ctrlR_reloads = dataTable.seq === before + 1;
+        await new Promise((ok) => setTimeout(ok, 800));
+        u.appMenuStaysClosed = (document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', bubbles: true })), document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true })), $('#app-menu').hidden);
+        dataDlg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await new Promise((ok) => setTimeout(ok, 50));
+        u.backdropCloses = !dataDlg.open && dataTable.rows.length === 0;
+        u.selectionKept = !$('#details').hidden;
+        note += ' | data-ui ' + JSON.stringify(u);
+        if (dev.data.reopen) await openData(dev.data.table);
+      }
+      note += ' | data ' + JSON.stringify(r);
+    }
     if (dev.ui === 'menu') { $('#btn-app-menu').click(); }
     if (dev.ui === 'maximize') {
       const before = await api.window.isMaximized();
