@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
 
 const KEYRING_SERVICE: &str = "SchemaLens";
 
@@ -205,6 +207,80 @@ fn prefs_save(app: AppHandle, prefs: Value) -> Result<bool, String> {
     Ok(true)
 }
 
+#[tauri::command]
+async fn dialog_pick_sqlite(window: WebviewWindow) -> Result<Option<String>, String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Open SQLite database")
+        .add_filter("SQLite databases", &["db", "sqlite", "sqlite3", "db3", "s3db"])
+        .add_filter("All files", &["*"])
+        .pick_file(move |p| {
+            let _ = tx.send(p);
+        });
+    let picked = rx.await.map_err(|e| e.to_string())?;
+    Ok(picked.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Filter {
+    name: String,
+    extensions: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveOpts {
+    default_name: String,
+    filters: Vec<Filter>,
+    text: Option<String>,
+    base64: Option<String>,
+}
+
+#[tauri::command]
+async fn file_save(window: WebviewWindow, opts: SaveOpts) -> Result<Option<String>, String> {
+    use base64::Engine;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let mut dialog = window.dialog().file().set_parent(&window).set_file_name(&opts.default_name);
+    for f in &opts.filters {
+        let exts: Vec<&str> = f.extensions.iter().map(String::as_str).collect();
+        dialog = dialog.add_filter(&f.name, &exts);
+    }
+    dialog.save_file(move |p| {
+        let _ = tx.send(p);
+    });
+    let Some(path) = rx.await.map_err(|e| e.to_string())?.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    let bytes = match (&opts.base64, &opts.text) {
+        (Some(b64), _) => base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| e.to_string())?,
+        (None, Some(text)) => text.clone().into_bytes(),
+        _ => return Err("Nothing to save".into()),
+    };
+    fs::write(&path, bytes).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+fn file_reveal(app: AppHandle, path: String) -> Result<bool, String> {
+    app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn theme_set(window: WebviewWindow, mode: String) -> Result<bool, String> {
+    let theme = match mode.as_str() {
+        "dark" => Some(tauri::Theme::Dark),
+        "light" => Some(tauri::Theme::Light),
+        _ => None,
+    };
+    window.set_theme(theme).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -220,7 +296,11 @@ pub fn run() {
             layout_load,
             layout_save,
             prefs_load,
-            prefs_save
+            prefs_save,
+            dialog_pick_sqlite,
+            file_save,
+            file_reveal,
+            theme_set
         ])
         .run(tauri::generate_context!())
         .expect("error while running SchemaLens");

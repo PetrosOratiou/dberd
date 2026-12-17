@@ -3173,6 +3173,7 @@ checksum = "9d6a5ee0111f29595ffb95fc780133e0761a4482075b081b45b35a75aa526078"
 name = "schemalens"
 version = "1.0.0"
 dependencies = [
+ "base64 0.22.1",
  "keyring",
  "mysql_async",
  "native-tls",

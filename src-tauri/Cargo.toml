@@ -27,6 +27,7 @@ native-tls = "0.2"
 mysql_async = { version = "0.36", default-features = false, features = ["minimal-rust", "native-tls-tls"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }
+base64 = "0.22"
 sha1_smol = "1"
 uuid = { version = "1", features = ["v4"] }
 
