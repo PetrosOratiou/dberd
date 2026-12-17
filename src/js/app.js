@@ -768,4 +768,76 @@ document.addEventListener('keydown', (e) => {
   diagram.options.showTypes = state.prefs.showTypes;
   applyTheme();
 
+  // Development only: connect automatically and take a screenshot
+  const dev = await api.devConfig().catch(() => null);
+  if (dev && dev.openDialog) {
+    await openConnect();
+    await new Promise((r) => setTimeout(r, 500));
+    await api.devDone();
+  } else if (dev) {
+    try {
+      if (dev.theme) { state.prefs.theme = dev.theme; applyTheme(); }
+      if (dev.displayMode) diagram.setOptions({ displayMode: dev.displayMode });
+      state.conn = dev.conn;
+      state.schemas = dev.schemas;
+      const model = await api.introspect(dev.conn, dev.schemas);
+      await loadModel(model);
+      if (dev.relayout) await diagram.autoLayout(state.prefs.layout);
+      if (dev.select) revealTable(dev.select);
+      if (dev.tab) $$('.tab').find((t) => t.dataset.tab === dev.tab).click();
+      if (dev.exportCheck) {
+        const visible = diagram.visibleTables().map((t) => t.id);
+        window.__exports = { mermaid: toMermaid(model, visible), dbml: toDbml(model, visible), markdown: toMarkdown(model, visible, state.findings), svg: diagram.exportSvg().svg.length, png: (await diagram.exportPng(1)).length };
+        console.log('EXPORTS ' + JSON.stringify(window.__exports));
+      }
+    } catch (err) {
+      console.log('DEV ERROR ' + err.message);
+      toast(esc(err.message), 10000);
+    }
+    let png = null;
+    let note = window.__exports ? `exports: mermaid ${window.__exports.mermaid.length}, dbml ${window.__exports.dbml.length}, md ${window.__exports.markdown.length}, svg ${window.__exports.svg} chars` : '';
+    if (dev.pngOut) png = await diagram.exportPng(2);
+    if (dev.ui === 'menu') { $('#btn-app-menu').click(); }
+    if (dev.ui === 'maximize') {
+      const before = await api.window.isMaximized();
+      $('#win-max').click();
+      await new Promise((r) => setTimeout(r, 800));
+      note += ` | maximized before=${before} after=${await api.window.isMaximized()} restoreIcon=${getComputedStyle($('#win-max .icon-restore')).display !== 'none'} title=${$('#win-max').title}`;
+    }
+    if (dev.ui === 'keys') {
+      let reloads = 0;
+      window.addEventListener('beforeunload', () => { reloads++; });
+      const fire = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...opts }));
+      const results = {};
+      const ev1 = new KeyboardEvent('keydown', { key: 'r', ctrlKey: true, bubbles: true, cancelable: true });
+      document.dispatchEvent(ev1); results.ctrlR_prevented = ev1.defaultPrevented;
+      await new Promise((r) => setTimeout(r, 1200));
+      results.toast = $('#toast').hidden ? '' : $('#toast').textContent;
+      fire('f', { ctrlKey: true }); results.ctrlF_focusesSearch = document.activeElement === $('#search');
+      $('#search').blur();
+      const evp = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true });
+      document.dispatchEvent(evp); results.ctrlP_blocked = evp.defaultPrevented;
+      const z = diagram.view.k; fire('=', { ctrlKey: true }); results.ctrlEquals_zooms = diagram.view.k > z;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true, cancelable: true }));
+      results.altOpensMenu = !$('#app-menu').hidden;
+      fire('Escape'); results.escClosesMenu = $('#app-menu').hidden;
+      results.reloads = reloads;
+      note += ' | keys ' + JSON.stringify(results);
+    }
+    if (dev.rememberTest) {
+      try {
+        const saved = await api.saveConnection({ ...dev.conn, name: 'SchemaLens dev test' }, true);
+        const listed = (await api.listConnections()).find((c) => c.id === saved.id);
+        const info = await api.listSchemas({ ...dev.conn, id: saved.id, password: '', connectionString: '' });
+        await api.deleteConnection(saved.id);
+        let afterDelete = 'still works';
+        try { await api.listSchemas({ ...dev.conn, id: saved.id, password: '' }); } catch (e) { afterDelete = 'refused: ' + e.message; }
+        note += ` | remember: hasSecret=${listed && listed.hasSecret}, stored-password connect ok (${info.schemas.length} schemas), password in connections.json=${JSON.stringify(listed).includes(dev.conn.password || '§')}, after delete ${afterDelete}`;
+      } catch (e) { note += ' | remember test failed: ' + e.message; }
+    }
+    await new Promise((r) => setTimeout(r, 700));
+    await api.devDone(png, note);
+    if (dev.ui === 'close') { await new Promise((r) => setTimeout(r, 1500)); $('#win-close').click(); }
+  }
 })();

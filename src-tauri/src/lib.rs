@@ -281,6 +281,33 @@ fn theme_set(window: WebviewWindow, mode: String) -> Result<bool, String> {
     Ok(true)
 }
 
+// Development aids: auto-connect from an environment variable and report the
+// window position for a screenshot. Compiled out of release builds.
+#[tauri::command]
+fn dev_config() -> Option<Value> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    std::env::var("SCHEMALENS_DEV_CONNECT").ok().and_then(|s| serde_json::from_str(&s).ok())
+}
+
+#[tauri::command]
+fn dev_done(window: WebviewWindow, png: Option<String>, note: Option<String>) -> Result<bool, String> {
+    use base64::Engine;
+    if !cfg!(debug_assertions) {
+        return Ok(false);
+    }
+    if let (Some(b64), Ok(path)) = (png, std::env::var("SCHEMALENS_DEV_PNG")) {
+        fs::write(path, base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    }
+    let Ok(out) = std::env::var("SCHEMALENS_DEV_READY") else { return Ok(false) };
+    let pos = window.inner_position().map_err(|e| e.to_string())?;
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    let info = serde_json::json!({ "x": pos.x, "y": pos.y, "width": size.width, "height": size.height, "note": note });
+    fs::write(out, info.to_string()).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -300,7 +327,9 @@ pub fn run() {
             dialog_pick_sqlite,
             file_save,
             file_reveal,
-            theme_set
+            theme_set,
+            dev_config,
+            dev_done
         ])
         .run(tauri::generate_context!())
         .expect("error while running SchemaLens");

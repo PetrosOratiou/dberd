@@ -28,6 +28,8 @@
     saveFile: (opts) => call('file_save', { opts }),
     revealFile: (path) => call('file_reveal', { path }),
     setTheme: (mode) => call('theme_set', { mode }),
+    devConfig: () => call('dev_config'),
+    devDone: (png, note) => call('dev_done', { png: png || null, note: note || null }),
     window: {
       minimize: () => appWindow.minimize(),
       toggleMaximize: () => appWindow.toggleMaximize(),
