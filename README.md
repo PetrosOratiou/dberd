@@ -2,7 +2,8 @@
 
 **dberd** (database ERD) is a desktop app that connects to a database, reads its schema and
 draws an interactive entity relationship diagram. It also reviews the schema for common
-problems. Built with Tauri: the interface is plain HTML/CSS/JS and the backend is Rust.
+problems and lets you browse and search the rows of any table or view. Built with Tauri: the
+interface is plain HTML/CSS/JS and the backend is Rust.
 
 Supports **PostgreSQL**, **MySQL / MariaDB** and **SQLite**. Runs on Windows and Linux.
 
@@ -18,8 +19,11 @@ Supports **PostgreSQL**, **MySQL / MariaDB** and **SQLite**. Runs on Windows and
   and what references what.
 - **Schema review:** finds missing primary keys, foreign keys without an index, mismatched types,
   duplicate or redundant indexes, likely missing foreign keys and more.
+- **Data viewer:** browse any table or view a page at a time, with one search box across all
+  columns.
 - **Export:** PNG, SVG, Mermaid, DBML, a Markdown data dictionary or JSON.
-- **Read-only:** it reads the system catalog and never changes your data.
+- **Read-only:** it reads the system catalog, and table rows in the data viewer, and never
+  changes your data.
 - **Light and dark themes**, following your system by default.
 
 ## Download
@@ -67,7 +71,8 @@ Then choose which schemas to include and click **Build diagram**. A SQLite file 
 
 Click a table to highlight its relationships and open its details. **Show only related** (or a
 double-click on the table) hides everything else; **Show all** in the table list brings it back. Click a line to see what that
-relationship means and what happens on delete and update.
+relationship means and what happens on delete and update. **View data** in the details opens
+the table's rows in the [data viewer](#data-viewer).
 
 ![A selected table with its related tables highlighted and its details on the right](docs/screenshots/table.png)
 
@@ -127,6 +132,7 @@ src/                         the interface (plain HTML/CSS/JS, no bundler)
   js/api.js                  bridge to the Rust commands (window.api)
   js/app.js                  the UI wiring
   js/diagram.js              SVG diagram: rendering, pan/zoom/drag, ELK layout, image export
+  js/datatable.js            data table component: search box, rows, pager
   js/analysis.js             schema checks and statistics
   js/exporters.js            Mermaid, DBML, Markdown, JSON
   vendor/                    elkjs layout engine, copied from node_modules by `npm run vendor`
@@ -142,6 +148,19 @@ Rust crates: `tauri`, `tauri-plugin-dialog`, `tauri-plugin-opener`, `tokio-postg
 `postgres-native-tls`, `mysql_async`, `rusqlite` (SQLite compiled in), `keyring`, `serde`,
 `base64`, `uuid`, `sha1_smol`. TLS goes through `native-tls`: SChannel on Windows,
 OpenSSL on Linux.
+
+## Data viewer
+
+Select a table or view and click **View data** in the details panel. A window opens with the
+rows, a page at a time:
+- One search box matches text in any column (case-insensitive substring). `%` and `_` are
+  matched literally. Matches are highlighted.
+- The pager underneath has first/previous/next/last, a page number box and 25 to 250 rows
+  per page. Rows are sorted by the primary key, so pages stay stable.
+- The search and the count run in the database, so large tables are fine. Long values are cut
+  at 2,000 characters, binary values show as the start of their hex form (`\x…`), and NULL is
+  shown as NULL.
+- Ctrl+F jumps to the search box, Ctrl+R reloads, Esc clears the search or closes the window.
 
 ## Title bar
 
@@ -159,8 +178,9 @@ keys) still work. The Windows 11 Snap Layouts popup on the maximize button does 
 
 ## Safety
 
-- Read-only: queries run inside a `READ ONLY` transaction and only read the system catalog.
-  SQLite files are opened read-only.
+- Read-only: every query runs inside a `READ ONLY` transaction. The diagram only needs the
+  system catalog; the data viewer also reads table rows, so the user needs `SELECT` on the
+  tables you want to browse. SQLite files are opened read-only.
 - Passwords are only saved if you tick "Remember password". They go to the system's credential
   store (service "dberd"), never into the app's JSON files, and are never sent back to the
   page. "Forget" (×) deletes the credential too. The store is:
@@ -182,8 +202,8 @@ keys) still work. The Windows 11 Snap Layouts popup on the maximize button does 
   unencrypted connection when MySQL 8 asks for it, and has no way to turn that off. The connect
   dialog warns when SSL is off. Use SSL on networks you don't trust.
 - **Debug builds** have test hooks driven by `DBERD_DEV_*` environment variables
-  (auto-connect, window position for screenshots, export checks). They are compiled out of
-  release builds.
+  (auto-connect, window position for screenshots, export, title-bar and data viewer checks).
+  They are compiled out of release builds.
 
 ## License
 
