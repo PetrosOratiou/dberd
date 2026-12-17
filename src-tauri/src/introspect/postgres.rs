@@ -44,7 +44,7 @@ async fn connect(conn: &Conn) -> Result<Client, String> {
             c
         }
     };
-    cfg.application_name("SchemaLens");
+    cfg.application_name("dberd");
     cfg.connect_timeout(Duration::from_secs(10));
     cfg.options("-c statement_timeout=60000");
 

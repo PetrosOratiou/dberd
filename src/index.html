@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>SchemaLens</title>
+  <title>dberd</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -34,7 +34,7 @@
     </div>
     <div class="brand" data-tauri-drag-region>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2" y="3" width="8" height="7" rx="1.5"/><rect x="14" y="14" width="8" height="7" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V14" fill="none"/></svg>
-      <span>SchemaLens</span>
+      <span>dberd</span>
     </div>
     <button id="btn-connect" class="btn primary" title="Connect to a database (Ctrl+O)">Connect</button>
     <div id="conn-pill" class="conn-pill" data-tauri-drag-region hidden>
@@ -123,7 +123,7 @@
         <div class="empty-card">
           <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="2" y="3" width="8" height="7" rx="1.5"/><rect x="14" y="14" width="8" height="7" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V14" fill="none"/></svg>
           <h1>Map a database</h1>
-          <p>Connect to PostgreSQL, MySQL / MariaDB or a SQLite file. SchemaLens reads the catalog (read-only), draws an entity relationship diagram and checks the schema for common problems.</p>
+          <p>Connect to PostgreSQL, MySQL / MariaDB or a SQLite file. dberd reads the catalog (read-only), draws an entity relationship diagram and checks the schema for common problems.</p>
           <button id="btn-empty-connect" class="btn primary large">Connect to a database</button>
         </div>
       </div>
@@ -195,7 +195,7 @@
             </label>
             <label class="check-inline span2 server-only" id="remember-row"><input type="checkbox" name="remember"> Remember password <span class="muted">(encrypted with your OS account)</span></label>
           </div>
-          <p class="hint">SchemaLens only reads the system catalog inside a read-only transaction; it never changes your data. A least-privileged user is enough.</p>
+          <p class="hint">dberd only reads the system catalog inside a read-only transaction; it never changes your data. A least-privileged user is enough.</p>
           <div id="connect-error" class="error" hidden></div>
           <div class="dialog-actions">
             <button type="button" class="btn" id="btn-cancel">Cancel</button>

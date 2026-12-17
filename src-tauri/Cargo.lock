@@ -701,6 +701,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "dberd"
+version = "1.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "keyring",
+ "mysql_async",
+ "native-tls",
+ "postgres-native-tls",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha1_smol",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tokio",
+ "tokio-postgres",
+ "uuid",
+]
+
+[[package]]
 name = "dbus"
 version = "0.9.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3168,28 +3190,6 @@ name = "schannel"
 version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d6a5ee0111f29595ffb95fc780133e0761a4482075b081b45b35a75aa526078"
-
-[[package]]
-name = "schemalens"
-version = "1.0.0"
-dependencies = [
- "base64 0.22.1",
- "keyring",
- "mysql_async",
- "native-tls",
- "postgres-native-tls",
- "rusqlite",
- "serde",
- "serde_json",
- "sha1_smol",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tokio",
- "tokio-postgres",
- "uuid",
-]
 
 [[package]]
 name = "schemars"

@@ -1,7 +1,7 @@
 {
-  "name": "schemalens-tauri",
+  "name": "dberd",
   "version": "1.0.0",
-  "description": "SchemaLens (Tauri build): database ER diagrams",
+  "description": "dberd: database ER diagrams",
   "scripts": {
     "vendor": "node scripts-vendor.cjs",
     "tauri": "tauri",

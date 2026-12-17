@@ -1,8 +1,8 @@
-# SchemaLens
+# dberd
 
-A desktop app that connects to a database, reads its schema and draws an interactive entity
-relationship diagram. It also reviews the schema for common problems. Built with Tauri: the
-interface is plain HTML/CSS/JS and the backend is Rust.
+**dberd** (database ERD) is a desktop app that connects to a database, reads its schema and
+draws an interactive entity relationship diagram. It also reviews the schema for common
+problems. Built with Tauri: the interface is plain HTML/CSS/JS and the backend is Rust.
 
 Supports **PostgreSQL**, **MySQL / MariaDB** and **SQLite**.
 
@@ -62,18 +62,18 @@ keys) still work. The Windows 11 Snap Layouts popup on the maximize button does 
 - Read-only: queries run inside a `READ ONLY` transaction and only read the system catalog.
   SQLite files are opened read-only.
 - Passwords are only saved if you tick "Remember password". They go to Windows Credential
-  Manager (service "SchemaLens"), never into the app's JSON files, and are never sent back
+  Manager (service "dberd"), never into the app's JSON files, and are never sent back
   to the page. "Forget" (×) deletes the credential too.
 - The page runs under a strict Content Security Policy and gets no plugin APIs. File dialogs
   and file writes happen in Rust. The only window permissions are its own title-bar actions.
 - App data (saved connections without secrets, layouts, preferences) lives in
-  `%APPDATA%\local.schemalens.app`.
+  `%APPDATA%\local.dberd.app`.
 
 ## Notes
 
 - **MySQL without SSL:** the `mysql_async` driver always fetches the server's RSA key over an
   unencrypted connection when MySQL 8 asks for it, and has no way to turn that off. The connect
   dialog warns when SSL is off. Use SSL on networks you don't trust.
-- **Debug builds** have test hooks driven by `SCHEMALENS_DEV_*` environment variables
+- **Debug builds** have test hooks driven by `DBERD_DEV_*` environment variables
   (auto-connect, window position for screenshots, export checks). They are compiled out of
   release builds.

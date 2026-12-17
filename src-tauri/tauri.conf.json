@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SchemaLens",
+  "productName": "dberd",
   "version": "1.0.0",
-  "identifier": "local.schemalens.app",
+  "identifier": "local.dberd.app",
   "build": {
     "frontendDist": "../src",
     "beforeDevCommand": "npm run vendor",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "SchemaLens",
+        "title": "dberd",
         "width": 1440,
         "height": 900,
         "minWidth": 900,

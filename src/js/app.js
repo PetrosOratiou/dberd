@@ -827,7 +827,7 @@ document.addEventListener('keydown', (e) => {
     }
     if (dev.rememberTest) {
       try {
-        const saved = await api.saveConnection({ ...dev.conn, name: 'SchemaLens dev test' }, true);
+        const saved = await api.saveConnection({ ...dev.conn, name: 'dberd dev test' }, true);
         const listed = (await api.listConnections()).find((c) => c.id === saved.id);
         const info = await api.listSchemas({ ...dev.conn, id: saved.id, password: '', connectionString: '' });
         await api.deleteConnection(saved.id);
