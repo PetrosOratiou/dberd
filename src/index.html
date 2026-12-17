@@ -1,5 +1,229 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>SchemaLens</title></head>
-<body></body>
+<head>
+  <meta charset="utf-8">
+  <title>SchemaLens</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="toolbar" data-tauri-drag-region>
+    <div class="menu-wrap">
+      <button id="btn-app-menu" class="btn icon ghost" title="Menu (Alt)" aria-haspopup="menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div id="app-menu" class="menu app-menu" role="menu" hidden>
+        <button data-cmd="connect">Connect…<kbd>Ctrl+O</kbd></button>
+        <button data-cmd="refresh" data-needs-model>Refresh schema<kbd>Ctrl+R</kbd></button>
+        <hr>
+        <button data-cmd="export:png" data-needs-model>Export PNG…<kbd>Ctrl+E</kbd></button>
+        <button data-cmd="export:svg" data-needs-model>Export SVG…</button>
+        <button data-cmd="export:mermaid" data-needs-model>Export Mermaid…</button>
+        <button data-cmd="export:dbml" data-needs-model>Export DBML…</button>
+        <button data-cmd="export:markdown" data-needs-model>Export data dictionary…</button>
+        <button data-cmd="export:json" data-needs-model>Export schema JSON…</button>
+        <hr>
+        <button data-cmd="layout" data-needs-model>Auto layout<kbd>Ctrl+L</kbd></button>
+        <button data-cmd="fit" data-needs-model>Fit to window<kbd>Ctrl+0</kbd></button>
+        <button data-cmd="zoomIn">Zoom in<kbd>Ctrl+=</kbd></button>
+        <button data-cmd="zoomOut">Zoom out<kbd>Ctrl+-</kbd></button>
+        <button data-cmd="find" data-needs-model>Find table<kbd>Ctrl+F</kbd></button>
+        <button data-cmd="fullscreen">Full screen<kbd>F11</kbd></button>
+        <hr>
+        <button data-cmd="exit">Exit<kbd>Alt+F4</kbd></button>
+      </div>
+    </div>
+    <div class="brand" data-tauri-drag-region>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2" y="3" width="8" height="7" rx="1.5"/><rect x="14" y="14" width="8" height="7" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V14" fill="none"/></svg>
+      <span>SchemaLens</span>
+    </div>
+    <button id="btn-connect" class="btn primary" title="Connect to a database (Ctrl+O)">Connect</button>
+    <div id="conn-pill" class="conn-pill" data-tauri-drag-region hidden>
+      <span class="dot"></span><span id="conn-label"></span>
+    </div>
+    <button id="btn-refresh" class="btn icon" title="Reload the schema from the database (Ctrl+R)" disabled>
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+    </button>
+    <div class="sep" data-tauri-drag-region></div>
+    <label class="field-inline" title="Which columns to draw in each table">
+      <span>Show</span>
+      <select id="sel-display">
+        <option value="all">All columns</option>
+        <option value="keys">Keys only</option>
+        <option value="names">Table names</option>
+      </select>
+    </label>
+    <label class="check-inline"><input type="checkbox" id="chk-types" checked> Types</label>
+    <div class="sep" data-tauri-drag-region></div>
+    <label class="field-inline" title="Automatic layout style">
+      <span>Layout</span>
+      <select id="sel-layout">
+        <option value="layered-right">Layered, left to right</option>
+        <option value="layered-down">Layered, top to bottom</option>
+        <option value="compact">Compact grid</option>
+      </select>
+    </label>
+    <button id="btn-layout" class="btn" title="Re-arrange tables automatically (Ctrl+L)" disabled>Auto layout</button>
+    <div class="spacer" data-tauri-drag-region></div>
+    <div class="zoom">
+      <button id="btn-zoom-out" class="btn icon" title="Zoom out (Ctrl+-)"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button id="btn-zoom-label" class="btn ghost zoom-label" title="Fit to window (Ctrl+0)">100%</button>
+      <button id="btn-zoom-in" class="btn icon" title="Zoom in (Ctrl+=)"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+    <div class="menu-wrap">
+      <button id="btn-export" class="btn" disabled>Export ▾</button>
+      <div id="export-menu" class="menu" hidden>
+        <button data-export="png">PNG image</button>
+        <button data-export="svg">SVG vector image</button>
+        <hr>
+        <button data-export="mermaid">Mermaid (erDiagram)</button>
+        <button data-export="dbml">DBML (dbdiagram.io)</button>
+        <button data-export="markdown">Data dictionary (Markdown)</button>
+        <button data-export="json">Schema JSON</button>
+      </div>
+    </div>
+    <button id="btn-theme" class="btn icon" title="Theme: system">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>
+    </button>
+    <div class="win-controls">
+      <button id="win-min" class="win-btn" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+      <button id="win-max" class="win-btn" title="Maximize" aria-label="Maximize">
+        <svg viewBox="0 0 10 10" class="icon-max"><rect x="0.5" y="0.5" width="9" height="9" rx="1"/></svg>
+        <svg viewBox="0 0 10 10" class="icon-restore"><rect x="0.5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 2.5V1.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg>
+      </button>
+      <button id="win-close" class="win-btn close" title="Close" aria-label="Close"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <nav class="tabs">
+        <button class="tab active" data-tab="tables">Tables <span id="count-tables" class="count"></span></button>
+        <button class="tab" data-tab="analysis">Analysis <span id="count-findings" class="count"></span></button>
+      </nav>
+      <section id="tab-tables" class="tab-body">
+        <div class="search">
+          <input id="search" type="search" placeholder="Filter tables and columns…" spellcheck="false">
+        </div>
+        <div class="list-actions">
+          <button id="btn-show-all" class="link">Show all</button>
+          <button id="btn-hide-all" class="link">Hide all</button>
+          <span class="muted" id="visible-count"></span>
+        </div>
+        <div id="table-list" class="table-list"></div>
+      </section>
+      <section id="tab-analysis" class="tab-body" hidden>
+        <div id="summary" class="summary"></div>
+        <div id="findings" class="findings"></div>
+      </section>
+    </aside>
+
+    <section class="canvas-wrap" id="canvas-wrap">
+      <svg id="diagram" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="empty" class="empty">
+        <div class="empty-card">
+          <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="2" y="3" width="8" height="7" rx="1.5"/><rect x="14" y="14" width="8" height="7" rx="1.5"/><path d="M10 6.5h3a2 2 0 0 1 2 2V14" fill="none"/></svg>
+          <h1>Map a database</h1>
+          <p>Connect to PostgreSQL, MySQL / MariaDB or a SQLite file. SchemaLens reads the catalog (read-only), draws an entity relationship diagram and checks the schema for common problems.</p>
+          <button id="btn-empty-connect" class="btn primary large">Connect to a database</button>
+        </div>
+      </div>
+      <div id="legend" class="legend" hidden>
+        <div class="legend-title">Notation <button id="btn-legend-close" class="link" title="Hide legend">×</button></div>
+        <svg viewBox="0 0 220 126" width="220" height="126">
+          <g class="lg-line"><path d="M8 12h44"/><path d="M14 6v12M20 6v12"/></g><text x="62" y="16">exactly one</text>
+          <g class="lg-line"><path d="M8 34h44"/><path d="M14 28v12"/><circle cx="24" cy="34" r="4"/></g><text x="62" y="38">zero or one</text>
+          <g class="lg-line"><path d="M8 56h44"/><path d="M8 50l14 6M8 62l14-6"/><circle cx="28" cy="56" r="4"/></g><text x="62" y="60">zero or many</text>
+          <g class="lg-line"><path d="M8 78h44" stroke-dasharray="6 4"/></g><text x="62" y="82">optional (nullable foreign key)</text>
+          <text x="8" y="104" class="lg-tag pk">PK</text><text x="28" y="104">primary key</text>
+          <text x="110" y="104" class="lg-tag fk">FK</text><text x="130" y="104">foreign key</text>
+          <text x="8" y="122" class="lg-tag uq">UQ</text><text x="28" y="122">unique</text>
+          <text x="110" y="122" class="lg-mono">type?</text><text x="148" y="122">nullable</text>
+        </svg>
+      </div>
+      <button id="btn-legend" class="btn small legend-toggle" hidden>Legend</button>
+      <div id="loading" class="loading" hidden><div class="spinner"></div><span id="loading-text">Loading…</span></div>
+    </section>
+
+    <aside class="details" id="details" hidden>
+      <div class="details-head">
+        <span class="muted small">Details</span>
+        <button id="btn-details-close" class="link" title="Close">×</button>
+      </div>
+      <div id="details-body" class="details-body"></div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="status-left">Not connected</span>
+    <span id="status-right"></span>
+  </footer>
+
+  <dialog id="connect-dialog" class="dialog">
+    <form method="dialog" id="connect-form" class="dialog-inner" autocomplete="off">
+      <div class="saved">
+        <div class="saved-head">Saved connections</div>
+        <div id="saved-list" class="saved-list"></div>
+        <button type="button" id="btn-new-conn" class="btn small">+ New connection</button>
+      </div>
+      <div class="conn-main">
+        <div id="step-connect">
+          <h2>Connect to a database</h2>
+          <div class="segmented" id="dialect-seg">
+            <button type="button" data-dialect="postgres" class="active">PostgreSQL</button>
+            <button type="button" data-dialect="mysql">MySQL / MariaDB</button>
+            <button type="button" data-dialect="sqlite">SQLite</button>
+          </div>
+          <div class="grid">
+            <label class="span2"><span>Name <span class="muted">(optional)</span></span><input name="name" placeholder="e.g. flynote (local)"></label>
+            <div class="server-only span2 url-toggle"><label class="check-inline"><input type="checkbox" name="useUrl"> Use a connection URL</label></div>
+            <label class="server-only url-only span2" hidden>Connection URL<input name="connectionString" placeholder="postgres://user:password@localhost:5432/dbname" spellcheck="false"></label>
+            <label class="server-only fields-only">Host<input name="host" value="localhost" spellcheck="false"></label>
+            <label class="server-only fields-only">Port<input name="port" value="5432" inputmode="numeric"></label>
+            <label class="server-only fields-only">Database<input name="database" spellcheck="false"></label>
+            <label class="server-only fields-only">User<input name="user" spellcheck="false"></label>
+            <label class="server-only fields-only span2">Password<input name="password" type="password" placeholder=""></label>
+            <label class="server-only">SSL
+              <select name="ssl">
+                <option value="disable">Off</option>
+                <option value="require">Required (don't verify certificate)</option>
+                <option value="verify">Required and verified</option>
+              </select>
+            </label>
+            <p class="hint span2 mysql-only" id="mysql-ssl-hint" hidden>With SSL off, MySQL 8 sends the password encrypted with a server key that is not verified. Use SSL on networks you don't trust.</p>
+            <label class="sqlite-only span2" hidden>Database file
+              <div class="file-row"><input name="file" placeholder="C:\path\to\database.sqlite" spellcheck="false"><button type="button" id="btn-browse" class="btn">Browse…</button></div>
+            </label>
+            <label class="check-inline span2 server-only" id="remember-row"><input type="checkbox" name="remember"> Remember password <span class="muted">(encrypted with your OS account)</span></label>
+          </div>
+          <p class="hint">SchemaLens only reads the system catalog inside a read-only transaction; it never changes your data. A least-privileged user is enough.</p>
+          <div id="connect-error" class="error" hidden></div>
+          <div class="dialog-actions">
+            <button type="button" class="btn" id="btn-cancel">Cancel</button>
+            <button type="submit" class="btn primary" id="btn-do-connect">Connect</button>
+          </div>
+        </div>
+        <div id="step-schemas" hidden>
+          <h2>Choose schemas</h2>
+          <p class="muted" id="schema-db-info"></p>
+          <div class="list-actions">
+            <button type="button" id="btn-schemas-all" class="link">Select all</button>
+            <button type="button" id="btn-schemas-none" class="link">Select none</button>
+          </div>
+          <div id="schema-list" class="schema-list"></div>
+          <div id="schema-error" class="error" hidden></div>
+          <div class="dialog-actions">
+            <button type="button" class="btn" id="btn-back">Back</button>
+            <button type="button" class="btn primary" id="btn-build">Build diagram</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="vendor/elk.bundled.js"></script>
+  <script src="js/api.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
 </html>
