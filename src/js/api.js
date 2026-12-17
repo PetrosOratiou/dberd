@@ -16,6 +16,7 @@
   window.api = {
     listSchemas: (conn) => call('db_list_schemas', { conn }),
     introspect: (conn, schemas) => call('db_introspect', { conn, schemas }),
+    rows: (conn, query) => call('db_rows', { conn, query }),
     listConnections: () => call('connections_list'),
     saveConnection: (conn, remember) => call('connections_save', { conn, remember }),
     deleteConnection: (id) => call('connections_delete', { id }),
@@ -43,6 +44,6 @@
 
   // No browser context menu (Reload, Inspect…) except in text fields
   document.addEventListener('contextmenu', (e) => {
-    if (!e.target.closest('input, textarea, .details-body, .code')) e.preventDefault();
+    if (!e.target.closest('input, textarea, .details-body, .code, .dt-table')) e.preventDefault();
   });
 })();

@@ -195,7 +195,7 @@
             </label>
             <label class="check-inline span2 server-only" id="remember-row"><input type="checkbox" name="remember"> Remember password <span class="muted">(encrypted with your OS account)</span></label>
           </div>
-          <p class="hint">dberd only reads the system catalog inside a read-only transaction; it never changes your data. A least-privileged user is enough.</p>
+          <p class="hint">dberd only reads, inside read-only transactions: the system catalog for the diagram, and table rows when you open the data viewer. It never changes your data. A least-privileged user is enough.</p>
           <div id="connect-error" class="error" hidden></div>
           <div class="dialog-actions">
             <button type="button" class="btn" id="btn-cancel">Cancel</button>
@@ -218,6 +218,17 @@
         </div>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="data-dialog" class="dialog data-dialog" aria-labelledby="data-title">
+    <div class="data-head">
+      <div>
+        <h2 id="data-title"></h2>
+        <div id="data-sub" class="muted small"></div>
+      </div>
+      <button type="button" id="btn-data-close" class="btn icon ghost" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="data-table"></div>
   </dialog>
 
   <div id="toast" class="toast" hidden></div>

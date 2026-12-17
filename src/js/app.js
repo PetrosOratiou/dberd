@@ -1,6 +1,7 @@
 import { Diagram, SCHEMA_COLORS, shortType } from './diagram.js';
 import { analyze, summarize, formatBytes, formatCount } from './analysis.js';
 import { toMermaid, toDbml, toMarkdown, toJson } from './exporters.js';
+import { DataTable } from './datatable.js';
 
 const api = window.api;
 const $ = (sel) => document.querySelector(sel);
@@ -332,6 +333,7 @@ function renderDetails(sel) {
       <dt>Primary key</dt><dd>${t.primaryKey.length ? esc(t.primaryKey.join(', ')) : '<span class="muted">none</span>'}</dd>
     </dl>
     <div class="details-actions">
+      <button class="btn small primary" data-act="data" title="Browse and search this ${t.kind === 'table' ? 'table' : 'view'}'s rows">View data</button>
       <button class="btn small" data-act="focus">Show only related</button>
       <button class="btn small" data-act="center">Center</button>
       <button class="btn small" data-act="hide">Hide</button>
@@ -380,11 +382,37 @@ $('#details-body').addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   if (!act) return;
   const id = $('#details-body').dataset.table;
+  if (act.dataset.act === 'data') openData(id);
   if (act.dataset.act === 'focus') focusRelated(id);
   if (act.dataset.act === 'center') diagram.centerOn(id);
   if (act.dataset.act === 'hide') { diagram.select(null); setHidden(id, true); }
 });
 $('#btn-details-close').addEventListener('click', () => diagram.select(null));
+
+// ---------- data viewer ----------
+const dataDlg = $('#data-dialog');
+const dataTable = new DataTable($('#data-table'), { pageSize: 50 });
+function openData(id) {
+  const t = state.model && state.model.tables.find((x) => x.id === id);
+  if (!t || !state.conn) return null;
+  const multiSchema = state.model.schemas.length > 1 || state.model.dialect === 'postgres';
+  $('#data-title').textContent = multiSchema ? `${t.schema}.${t.name}` : t.name;
+  $('#data-sub').textContent = `${t.kind} · ${t.columns.length} columns${t.primaryKey.length ? ` · ordered by ${t.primaryKey.join(', ')}` : ''} · read-only`;
+  const conn = state.conn;
+  const done = dataTable.open({
+    columns: t.columns,
+    load: (q) => api.rows(conn, { schema: t.schema, table: t.name, orderBy: t.primaryKey, ...q }),
+  });
+  if (!dataDlg.open) dataDlg.showModal();
+  dataTable.focus();
+  return done;
+}
+$('#btn-data-close').addEventListener('click', () => dataDlg.close());
+// A click on the dimmed backdrop (the dialog box itself, outside its content) closes it
+dataDlg.addEventListener('click', (e) => { if (e.target === dataDlg) dataDlg.close(); });
+// 'close' fires later, as a task: skip if the viewer was opened again meanwhile
+dataDlg.addEventListener('close', () => { if (!dataDlg.open) dataTable.clear(); });
+const modalOpen = () => dlg.open || dataDlg.open;
 
 // ---------- toolbar ----------
 $('#sel-display').addEventListener('change', (e) => {
@@ -738,7 +766,10 @@ document.addEventListener('keydown', (e) => {
   const key = [e.ctrlKey || e.metaKey ? 'ctrl' : '', e.altKey ? 'alt' : '', e.shiftKey ? 'shift' : '', e.key.toLowerCase()].filter(Boolean).join('+');
   if (SHORTCUTS[key]) {
     e.preventDefault();
-    if (!dlg.open || SHORTCUTS[key] === 'fullscreen') { toggleAppMenu(false); runCommand(SHORTCUTS[key]); }
+    const cmd = SHORTCUTS[key];
+    if (dataDlg.open && cmd === 'find') dataTable.focus();
+    else if (dataDlg.open && cmd === 'refresh') dataTable.reload();
+    else if (!modalOpen() || cmd === 'fullscreen') { toggleAppMenu(false); runCommand(cmd); }
     return;
   }
   if (BLOCKED.has(key)) { e.preventDefault(); return; }
@@ -749,11 +780,11 @@ document.addEventListener('keydown', (e) => {
 });
 let altAlone = false;
 document.addEventListener('keyup', (e) => {
-  if (e.key === 'Alt' && altAlone && !dlg.open) { e.preventDefault(); toggleAppMenu(); }
+  if (e.key === 'Alt' && altAlone && !modalOpen()) { e.preventDefault(); toggleAppMenu(); }
   altAlone = false;
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !dlg.open) {
+  if (e.key === 'Escape' && !modalOpen()) {
     if (document.activeElement === $('#search')) { $('#search').value = ''; state.search = ''; renderSidebar(); $('#search').blur(); }
     else diagram.select(null);
   }

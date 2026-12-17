@@ -291,3 +291,41 @@ body:not(.window-focused) .toolbar .brand, body:not(.window-focused) .win-btn { 
 /* Make room for the window buttons on narrower windows */
 @media (max-width: 1360px) { .field-inline > span { display: none; } }
 @media (max-width: 1180px) { .brand span { display: none; } }
+
+/* ---------- data viewer ---------- */
+.data-dialog { width: min(1280px, 94vw); height: min(820px, 88vh); max-width: none; max-height: none; }
+.data-dialog[open] { display: flex; flex-direction: column; }
+.data-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px 4px 20px; }
+.data-head h2 { margin: 0; font-size: 16px; }
+#data-table { flex: 1; min-height: 0; }
+.dt { display: flex; flex-direction: column; }
+.dt-bar { padding: 8px 20px 10px; }
+.dt-search {
+  width: min(420px, 100%); height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--panel); color: var(--text); font: inherit; outline: none;
+}
+.dt-search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dt-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--panel); }
+.dt-table { border-collapse: separate; border-spacing: 0; font-size: 12px; min-width: 100%; user-select: text; }
+.dt-table th, .dt-table td { padding: 5px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.dt-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); font-weight: 600; vertical-align: bottom; }
+.dt-table td { font-family: var(--mono); font-size: 11.5px; }
+.dt-table tbody tr:hover td { background: var(--hover); }
+.dt-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.dt-table .dt-rownum { color: var(--muted); text-align: right; font-family: var(--font); font-size: 11px; position: sticky; left: 0; background: var(--panel-2); }
+.dt-table th.dt-rownum { z-index: 2; }
+.dt-colname .tag { vertical-align: 1px; }
+.dt-coltype { font-weight: 400; font-size: 10.5px; color: var(--muted); font-family: var(--mono); }
+.dt-null { color: var(--muted); font-style: italic; opacity: .7; }
+.dt-table mark { background: color-mix(in srgb, var(--warn) 30%, transparent); color: inherit; border-radius: 2px; }
+.dt-message { padding: 28px 20px; text-align: center; color: var(--muted); }
+.dt-message.error { margin: 16px 20px; padding: 10px 12px; text-align: left; color: var(--danger); }
+.dt-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--panel) 55%, transparent); }
+.dt-pager { display: flex; align-items: center; gap: 16px; padding: 10px 16px 12px 20px; font-size: 12px; }
+.dt-range { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: auto; }
+.dt-size { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.dt-size select, .dt-page { height: 26px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; }
+.dt-pages { display: flex; align-items: center; gap: 4px; }
+.dt-pages > span { padding: 0 6px; color: var(--muted); }
+.dt-page { width: 56px; padding: 0 6px; text-align: center; }
+.btn.icon.small { width: 26px; padding: 0; }
