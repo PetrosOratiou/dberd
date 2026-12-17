@@ -1,7 +1,10 @@
 //! PostgreSQL introspection through pg_catalog. Every query runs inside a
 //! READ ONLY transaction, so the app can never change the database it inspects.
 
-use super::{error_chain, Check, Column, Conn, Index, Model, Relation, SchemaInfo, SchemaList, Table, Unique};
+use super::{
+    clip, error_chain, like_pattern, order_clause, Check, Column, Conn, Index, Model, Relation, RowsPage, RowsQuery,
+    SchemaInfo, SchemaList, Table, Unique,
+};
 use postgres_native_tls::MakeTlsConnector;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -254,4 +257,56 @@ pub async fn introspect(conn: &Conn, schemas: &[String]) -> Result<Model, String
     }
     tx.commit().await.map_err(friendly)?;
     Ok(model)
+}
+
+fn quote(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+/// One page of rows. Every column is read as `::text`, which is Postgres' own
+/// display form for any type (bytea as \x..., arrays, json, ranges...).
+pub async fn rows(conn: &Conn, q: &RowsQuery) -> Result<RowsPage, String> {
+    let mut client = connect(conn).await?;
+    let tx = client.build_transaction().read_only(true).start().await.map_err(friendly)?;
+    let from = format!("{}.{}", quote(&q.schema), quote(&q.table));
+    let probe = tx.prepare(&format!("SELECT * FROM {from} LIMIT 0")).await.map_err(friendly)?;
+    let columns: Vec<String> = probe.columns().iter().map(|c| c.name().to_string()).collect();
+    if columns.is_empty() {
+        return Ok(RowsPage { columns, rows: vec![], total: Some(0) });
+    }
+
+    let search = q.search.trim();
+    let pattern = like_pattern(search);
+    let (filter, params): (String, Vec<&(dyn tokio_postgres::types::ToSql + Sync)>) = if search.is_empty() {
+        (String::new(), vec![])
+    } else {
+        let any: Vec<String> = columns.iter().map(|c| format!("{}::text ILIKE $1", quote(c))).collect();
+        (format!(" WHERE {}", any.join(" OR ")), vec![&pattern])
+    };
+
+    let total = if q.count {
+        let r = tx.query_one(&format!("SELECT count(*) FROM {from}{filter}"), &params).await.map_err(friendly)?;
+        Some(get::<i64>(&r, "count")?.max(0) as u64)
+    } else {
+        None
+    };
+    let select: Vec<String> = columns.iter().map(|c| format!("{}::text", quote(c))).collect();
+    let sql = format!(
+        "SELECT {} FROM {from}{filter}{} LIMIT {} OFFSET {}",
+        select.join(", "),
+        order_clause(q, &columns, quote),
+        q.limit,
+        q.offset
+    );
+    let mut rows = vec![];
+    for r in tx.query(&sql, &params).await.map_err(friendly)? {
+        let mut out = Vec::with_capacity(columns.len());
+        for i in 0..columns.len() {
+            let v: Option<String> = r.try_get(i).map_err(|e| format!("Unexpected value: {}", error_chain(&e)))?;
+            out.push(v.map(clip));
+        }
+        rows.push(out);
+    }
+    tx.commit().await.map_err(friendly)?;
+    Ok(RowsPage { columns, rows, total })
 }

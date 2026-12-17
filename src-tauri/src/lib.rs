@@ -1,6 +1,6 @@
 mod introspect;
 
-use introspect::{Conn, Model, SchemaList};
+use introspect::{Conn, Model, RowsPage, RowsQuery, SchemaList};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
@@ -136,6 +136,12 @@ async fn db_list_schemas(conn: Conn) -> Result<SchemaList, String> {
 #[tauri::command]
 async fn db_introspect(conn: Conn, schemas: Vec<String>) -> Result<Model, String> {
     introspect::introspect(&resolve_secrets(conn), schemas).await
+}
+
+/// One page of a table's rows for the data viewer, read in a read-only transaction
+#[tauri::command]
+async fn db_rows(conn: Conn, query: RowsQuery) -> Result<RowsPage, String> {
+    introspect::rows(&resolve_secrets(conn), query).await
 }
 
 #[tauri::command]
@@ -342,6 +348,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             db_list_schemas,
             db_introspect,
+            db_rows,
             connections_list,
             connections_save,
             connections_delete,

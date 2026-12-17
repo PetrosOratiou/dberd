@@ -3,7 +3,11 @@
 //! Every value is read as text (CAST ... AS CHAR) so server and version
 //! differences in information_schema column types don't matter.
 
-use super::{error_chain, Check, Column, Conn, Index, Model, Relation, SchemaInfo, SchemaList, Table, Unique};
+use super::{
+    blob, clip, error_chain, like_pattern, order_clause, Check, Column, Conn, Index, Model, Relation, RowsPage,
+    RowsQuery, SchemaInfo, SchemaList, Table, Unique,
+};
+use mysql_async::consts::ColumnType;
 use mysql_async::prelude::*;
 use mysql_async::{Opts, OptsBuilder, Params, Row, SslOpts, Value};
 use std::collections::HashMap;
@@ -253,4 +257,76 @@ pub async fn introspect(conn: &Conn, schemas: &[String]) -> Result<Model, String
         }
     }
     Ok(model)
+}
+
+fn quote(name: &str) -> String {
+    format!("`{}`", name.replace('`', "``"))
+}
+
+/// Display text for a value read with the binary protocol. The column type
+/// tells a DATE from a DATETIME at midnight, and marks BIT values (sent as
+/// raw bytes) so they show as numbers.
+fn cell(v: &Value, ty: ColumnType) -> Option<String> {
+    Some(match v {
+        Value::NULL => return None,
+        Value::Bytes(b) if ty == ColumnType::MYSQL_TYPE_BIT && b.len() <= 8 => {
+            b.iter().fold(0u64, |n, x| (n << 8) | u64::from(*x)).to_string()
+        }
+        Value::Bytes(b) => match std::str::from_utf8(b) {
+            Ok(s) => clip(s.to_string()),
+            Err(_) => blob(b),
+        },
+        Value::Int(n) => n.to_string(),
+        Value::UInt(n) => n.to_string(),
+        Value::Float(n) => n.to_string(),
+        Value::Double(n) => n.to_string(),
+        Value::Date(y, mo, d, h, mi, s, us) => {
+            let date = format!("{y:04}-{mo:02}-{d:02}");
+            match (h, mi, s, us) {
+                _ if ty == ColumnType::MYSQL_TYPE_DATE => date,
+                (_, _, _, 0) => format!("{date} {h:02}:{mi:02}:{s:02}"),
+                _ => format!("{date} {h:02}:{mi:02}:{s:02}.{us:06}"),
+            }
+        }
+        Value::Time(neg, d, h, mi, s, us) => {
+            let sign = if *neg { "-" } else { "" };
+            let hours = d * 24 + u32::from(*h);
+            let frac = if *us > 0 { format!(".{us:06}") } else { String::new() };
+            format!("{sign}{hours:02}:{mi:02}:{s:02}{frac}")
+        }
+    })
+}
+
+/// One page of rows. The search casts every column to text in the
+/// connection's collation, which is case-insensitive by default.
+pub async fn rows(conn: &Conn, q: &RowsQuery) -> Result<RowsPage, String> {
+    let mut c = connect(conn).await?;
+    c.query_drop("START TRANSACTION READ ONLY").await.map_err(friendly)?;
+    let from = format!("{}.{}", quote(&q.schema), quote(&q.table));
+    let probe = c.prep(format!("SELECT * FROM {from} LIMIT 0")).await.map_err(friendly)?;
+    let columns: Vec<String> = probe.columns().iter().map(|col| col.name_str().into_owned()).collect();
+    let types: Vec<ColumnType> = probe.columns().iter().map(|col| col.column_type()).collect();
+    c.close(probe).await.map_err(friendly)?;
+
+    let search = q.search.trim();
+    let (filter, params) = if search.is_empty() {
+        (String::new(), Params::Empty)
+    } else {
+        let any: Vec<String> = columns.iter().map(|col| format!("CAST({} AS CHAR) LIKE ?", quote(col))).collect();
+        let pattern = Value::from(like_pattern(search));
+        (format!(" WHERE {}", any.join(" OR ")), Params::Positional(vec![pattern; columns.len()]))
+    };
+
+    let total = if q.count {
+        let r: Option<Row> = c.exec_first(format!("SELECT COUNT(*) FROM {from}{filter}"), params.clone()).await.map_err(friendly)?;
+        Some(r.as_ref().and_then(|r| n(r, 0)).unwrap_or(0).max(0) as u64)
+    } else {
+        None
+    };
+    let sql = format!("SELECT * FROM {from}{filter}{} LIMIT {} OFFSET {}", order_clause(q, &columns, quote), q.limit, q.offset);
+    let found: Vec<Row> = c.exec(sql, params).await.map_err(friendly)?;
+    let rows = found.iter().map(|r| (0..columns.len()).map(|i| r.as_ref(i).and_then(|v| cell(v, types[i]))).collect()).collect();
+    c.query_drop("COMMIT").await.map_err(friendly)?;
+    let _ = c.disconnect().await;
+    Ok(RowsPage { columns, rows, total })
 }

@@ -1,6 +1,10 @@
 //! SQLite introspection. The file is opened read-only.
 
-use super::{Check, Column, Conn, Index, Model, Relation, SchemaInfo, SchemaList, Table, Unique};
+use super::{
+    blob, clip, like_pattern, order_clause, Check, Column, Conn, Index, Model, Relation, RowsPage, RowsQuery, SchemaInfo,
+    SchemaList, Table, Unique,
+};
+use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -176,4 +180,52 @@ pub fn introspect(conn: &Conn) -> Result<Model, String> {
         model.tables.push(t);
     }
     Ok(model)
+}
+
+/// One page of rows from the read-only file
+pub fn rows(conn: &Conn, q: &RowsQuery) -> Result<RowsPage, String> {
+    let (db, _) = open(conn)?;
+    let from = format!("{}.{}", quote(&q.schema), quote(&q.table));
+    let columns: Vec<String> = db
+        .prepare(&format!("SELECT * FROM {from} LIMIT 0"))
+        .map_err(err)?
+        .column_names()
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+    let search = q.search.trim();
+    let (filter, params) = if search.is_empty() {
+        (String::new(), vec![])
+    } else {
+        let any: Vec<String> = columns.iter().map(|c| format!(r"CAST({} AS TEXT) LIKE ?1 ESCAPE '\'", quote(c))).collect();
+        (format!(" WHERE {}", any.join(" OR ")), vec![like_pattern(search)])
+    };
+
+    let total = if q.count {
+        let n: i64 = db
+            .query_row(&format!("SELECT count(*) FROM {from}{filter}"), rusqlite::params_from_iter(&params), |r| r.get(0))
+            .map_err(err)?;
+        Some(n.max(0) as u64)
+    } else {
+        None
+    };
+    let sql = format!("SELECT * FROM {from}{filter}{} LIMIT {} OFFSET {}", order_clause(q, &columns, quote), q.limit, q.offset);
+    let mut stmt = db.prepare(&sql).map_err(err)?;
+    let mut found = stmt.query(rusqlite::params_from_iter(&params)).map_err(err)?;
+    let mut rows = vec![];
+    while let Some(r) = found.next().map_err(err)? {
+        let mut out = Vec::with_capacity(columns.len());
+        for i in 0..columns.len() {
+            out.push(match r.get_ref(i).map_err(err)? {
+                ValueRef::Null => None,
+                ValueRef::Integer(n) => Some(n.to_string()),
+                ValueRef::Real(f) => Some(f.to_string()),
+                ValueRef::Text(t) => Some(clip(String::from_utf8_lossy(t).into_owned())),
+                ValueRef::Blob(b) => Some(blob(b)),
+            });
+        }
+        rows.push(out);
+    }
+    Ok(RowsPage { columns, rows, total })
 }

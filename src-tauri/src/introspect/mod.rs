@@ -246,6 +246,92 @@ pub async fn introspect(conn: &Conn, schemas: Vec<String>) -> Result<Model, Stri
     Ok(normalize(model))
 }
 
+// ---------- browsing rows ----------
+
+/// One page of a table's rows, asked for by the data viewer.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowsQuery {
+    pub schema: String,
+    pub table: String,
+    /// Text to find in any column (case-insensitive substring)
+    #[serde(default)]
+    pub search: String,
+    #[serde(default)]
+    pub offset: u64,
+    #[serde(default = "default_limit")]
+    pub limit: u64,
+    /// Columns to sort by, normally the primary key, so pages are stable
+    #[serde(default)]
+    pub order_by: Vec<String>,
+    /// Also count the matching rows (skipped when only the page changes)
+    #[serde(default = "default_true")]
+    pub count: bool,
+}
+
+fn default_limit() -> u64 { 50 }
+fn default_true() -> bool { true }
+pub const MAX_PAGE: u64 = 500;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowsPage {
+    pub columns: Vec<String>,
+    /// Every value as display text; None is SQL NULL
+    pub rows: Vec<Vec<Option<String>>>,
+    pub total: Option<u64>,
+}
+
+/// Longest value sent to the window, in characters
+const MAX_CELL: usize = 2000;
+
+pub fn clip(mut s: String) -> String {
+    if let Some((i, _)) = s.char_indices().nth(MAX_CELL) {
+        s.truncate(i);
+        s.push('…');
+    }
+    s
+}
+
+/// Binary values are shown as the start of their hex form, like Postgres' bytea
+pub fn blob(b: &[u8]) -> String {
+    let hex: String = b.iter().take(32).map(|x| format!("{x:02x}")).collect();
+    if b.len() > 32 { format!("\\x{hex}… ({} bytes)", b.len()) } else { format!("\\x{hex}") }
+}
+
+/// `%text%` for LIKE, with the wildcards in the text escaped by a backslash
+pub fn like_pattern(text: &str) -> String {
+    let mut p = String::from("%");
+    for ch in text.chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            p.push('\\');
+        }
+        p.push(ch);
+    }
+    p.push('%');
+    p
+}
+
+/// ORDER BY for the requested columns that really exist in the result.
+/// Identifiers come from the database's own column list and are quoted.
+pub fn order_clause(q: &RowsQuery, columns: &[String], quote: fn(&str) -> String) -> String {
+    let cols: Vec<String> = q.order_by.iter().filter(|c| columns.contains(c)).map(|c| quote(c)).collect();
+    if cols.is_empty() { String::new() } else { format!(" ORDER BY {}", cols.join(", ")) }
+}
+
+pub async fn rows(conn: &Conn, mut q: RowsQuery) -> Result<RowsPage, String> {
+    q.limit = q.limit.clamp(1, MAX_PAGE);
+    match conn.dialect.as_str() {
+        "postgres" => postgres::rows(conn, &q).await,
+        "mysql" => mysql::rows(conn, &q).await,
+        "sqlite" => {
+            let c = conn.clone();
+            tauri::async_runtime::spawn_blocking(move || sqlite::rows(&c, &q)).await.map_err(|e| e.to_string())?
+        }
+        other => Err(format!("Unsupported database type: {other}")),
+    }
+}
+
 /// Full error text including the underlying causes, which drivers often hide.
 pub fn error_chain(e: &(dyn std::error::Error + 'static)) -> String {
     let mut parts = vec![e.to_string()];
