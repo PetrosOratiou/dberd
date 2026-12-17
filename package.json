@@ -1,0 +1,17 @@
+{
+  "name": "schemalens-tauri",
+  "version": "1.0.0",
+  "description": "SchemaLens (Tauri build): database ER diagrams",
+  "scripts": {
+    "vendor": "node scripts-vendor.cjs",
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "elkjs": "^0.12.2"
+  },
+  "private": true
+}
