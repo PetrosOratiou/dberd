@@ -659,6 +659,7 @@ async function build() {
     state.conn = { ...conn, id: saved.id };
     state.schemas = schemas;
     dlg.close();
+    if (saved.secretWarning) toast(esc(saved.secretWarning), 10000);
     setLoading('Laying out diagram…');
     await loadModel(model);
   } catch (err) {

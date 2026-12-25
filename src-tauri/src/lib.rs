@@ -58,6 +58,16 @@ struct Secret {
     connection_string: Option<String>,
 }
 
+/// What `connections_save` returns: the saved connection, plus a warning when
+/// the connection was saved but its password could not be.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveResult {
+    #[serde(flatten)]
+    conn: SavedConn,
+    secret_warning: Option<String>,
+}
+
 fn connections_file(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(data_dir(app)?.join("connections.json"))
 }
@@ -68,6 +78,12 @@ fn load_connections(app: &AppHandle) -> Vec<SavedConn> {
 
 fn keyring_entry(id: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new(KEYRING_SERVICE, id).map_err(|e| e.to_string())
+}
+
+fn delete_secret(id: &str) {
+    if let Ok(entry) = keyring_entry(id) {
+        let _ = entry.delete_credential();
+    }
 }
 
 /// Fills in a stored password / URL when the window left the field blank.
@@ -127,8 +143,10 @@ fn connections_list(app: AppHandle) -> Vec<SavedConn> {
     load_connections(&app)
 }
 
-#[tauri::command]
-fn connections_save(app: AppHandle, conn: Conn, remember: bool) -> Result<SavedConn, String> {
+// The credential store can block (on Linux it may ask to unlock the keyring),
+// so the commands that use it run off the main thread.
+#[tauri::command(async)]
+fn connections_save(app: AppHandle, conn: Conn, remember: bool) -> Result<SaveResult, String> {
     let mut list = load_connections(&app);
     let id = conn.id.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let existing = list.iter().find(|c| c.id == id).cloned();
@@ -153,36 +171,44 @@ fn connections_save(app: AppHandle, conn: Conn, remember: bool) -> Result<SavedC
         connection_string: conn.connection_string.clone().filter(|p| !p.is_empty()),
     };
     let typed_secret = secret.password.is_some() || secret.connection_string.is_some();
-    let entry_store = keyring_entry(&id)?;
+    let mut secret_warning = None;
     if remember && typed_secret {
         let json = serde_json::to_string(&secret).map_err(|e| e.to_string())?;
-        entry_store.set_password(&json).map_err(|e| format!("Could not save the password in the credential store: {e}"))?;
-        entry.has_secret = true;
+        match keyring_entry(&id).and_then(|e| e.set_password(&json).map_err(|e| e.to_string())) {
+            Ok(()) => entry.has_secret = true,
+            Err(e) => {
+                // Still save the connection, but drop any older password: it is out of date.
+                delete_secret(&id);
+                secret_warning = Some(format!("The connection was saved, but its password could not be: {e}"));
+            }
+        }
     } else if remember && existing.as_ref().is_some_and(|e| e.has_secret) {
         entry.has_secret = true; // field left blank: keep the stored password
     } else if !remember {
-        let _ = entry_store.delete_credential();
+        delete_secret(&id);
     }
     list.retain(|c| c.id != id);
     list.insert(0, entry.clone());
     list.truncate(30);
     write_json(&connections_file(&app)?, &list)?;
-    Ok(entry)
+    Ok(SaveResult { conn: entry, secret_warning })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn connections_delete(app: AppHandle, id: String) -> Result<bool, String> {
-    if let Ok(e) = keyring_entry(&id) {
-        let _ = e.delete_credential();
-    }
+    delete_secret(&id);
     let list: Vec<SavedConn> = load_connections(&app).into_iter().filter(|c| c.id != id).collect();
     write_json(&connections_file(&app)?, &list)?;
     Ok(true)
 }
 
-#[tauri::command]
+/// Creating an entry doesn't contact the store on Linux, so look one up:
+/// "no such entry" means the store answered.
+#[tauri::command(async)]
 fn connections_can_encrypt() -> bool {
-    keyring_entry("availability-check").is_ok()
+    keyring::Entry::new(KEYRING_SERVICE, "availability-check")
+        .and_then(|e| e.get_password())
+        .map_or_else(|e| matches!(e, keyring::Error::NoEntry), |_| true)
 }
 
 #[tauri::command]
