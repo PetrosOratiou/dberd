@@ -22,6 +22,26 @@ Supports **PostgreSQL**, **MySQL / MariaDB** and **SQLite**. Runs on Windows and
 - **Read-only:** it reads the system catalog and never changes your data.
 - **Light and dark themes**, following your system by default.
 
+## Download
+
+Get dberd from the [Releases page](https://github.com/PetrosOratiou/dberd/releases). If nothing is
+listed there yet, [build it yourself](#build).
+
+| System | File |
+|---|---|
+| Windows | `-setup.exe` (installer), `.msi`, or `-portable.exe` to run it without installing |
+| Debian / Ubuntu | `.deb` |
+| Other Linux | `.AppImage`: make it executable with `chmod +x`, then run it |
+
+The packages are for 64-bit Intel/AMD computers. The Windows files aren't code-signed, so
+SmartScreen may show a warning the first time.
+
+The downloads are small, at 3 to 7 MB. The exception is the AppImage, at about 85 MB, because it
+carries its own libraries.
+
+On Windows, Tauri uses the Microsoft Edge WebView2 runtime that ships with Windows 11. On older
+Windows the installer downloads it if it's missing. On Linux it uses WebKitGTK.
+
 ## Using dberd
 
 ### 1. Connect
@@ -67,15 +87,6 @@ arrangement is kept.
 The half-filled circle in the toolbar switches between the system, light and dark themes.
 
 ![The same diagram in the dark theme](docs/screenshots/dark.png)
-
-## Download size
-
-Windows release builds are small: a 2.7 MB installer (NSIS), a 4.2 MB MSI or a 6.6 MB standalone exe,
-about 7 MB once installed. On Linux the binary is about 9 MB and the `.deb` about 4 MB; the
-AppImage is about 100 MB because it carries its own libraries.
-
-On Windows, Tauri uses the Microsoft Edge WebView2 runtime that ships with Windows 11. On older
-Windows the installer downloads it if it's missing. On Linux it uses WebKitGTK.
 
 ## Build
 
