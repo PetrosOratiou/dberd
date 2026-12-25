@@ -170,17 +170,5 @@ keys) still work. The Windows 11 Snap Layouts popup on the maximize button does 
 
 ## License
 
-Copyright 2026 Petros Oratiou. dberd is free for personal, noncommercial use under the
-[PolyForm Strict License 1.0.0](LICENSE.md). In short (the license itself is what counts):
-
-- **You can** download and read the source, build it as it is, and use it for personal projects,
-  study, hobbies and trying it out.
-- **You can't** change the code or make something new from it, or share copies of the source or
-  the app. Send people a link to this repository instead.
-- **You can't** use it commercially, which includes using it as a tool at a company.
-- Noncommercial organizations such as schools, charities and government bodies may use it, under
-  the same limits.
-
-The source is available, but this is not an open source license. For anything else, open an issue
-to ask for permission. Third-party components, such as the elkjs layout engine (Eclipse Public
-License 2.0), keep their own licenses.
+dberd is free and open source under the [MIT License](LICENSE). Third-party components, such as
+the elkjs layout engine (Eclipse Public License 2.0), keep their own licenses.
