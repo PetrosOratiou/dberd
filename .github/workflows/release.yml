@@ -1,0 +1,133 @@
+# Builds the Linux and Windows packages.
+# - Pull requests and manual runs: build only; the packages are on the run's page.
+# - A pushed version tag (v1.2.3): also puts them in a draft GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "package*.json"
+      - "scripts-vendor.cjs"
+      - "src/**"
+      - "src-tauri/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu available: packages need a glibc at least as new as the one here.
+          - { name: linux, os: ubuntu-22.04 }
+          - { name: windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in src-tauri/tauri.conf.json"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential file libayatana-appindicator3-dev libdbus-1-dev libgtk-3-dev \
+            librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf xdg-utils \
+            dbus-x11 xvfb
+
+      - run: npm ci
+
+      - run: npm run build -- -- --locked
+
+      - name: Collect the packages
+        run: |
+          mkdir dist
+          cd src-tauri/target/release
+          if [ "$RUNNER_OS" = Linux ]; then
+            cp bundle/appimage/*.AppImage bundle/deb/*.deb "$GITHUB_WORKSPACE/dist/"
+          else
+            version=$(node -p "require('../../tauri.conf.json').version")
+            cp bundle/nsis/*.exe bundle/msi/*.msi "$GITHUB_WORKSPACE/dist/"
+            cp dberd.exe "$GITHUB_WORKSPACE/dist/dberd_${version}_x64-portable.exe"
+          fi
+          ls -l "$GITHUB_WORKSPACE/dist"
+
+      - name: Check that the app starts (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          code=0
+          APPIMAGE_EXTRACT_AND_RUN=1 timeout 20 xvfb-run -a dbus-run-session dist/*.AppImage || code=$?
+          # 124: still running when the time was up
+          [ "$code" = 124 ] || { echo "::error::The app exited early with code $code"; exit 1; }
+
+      - name: Check that the app starts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process (Get-Item dist/*-portable.exe) -PassThru
+          if ($app.WaitForExit(15000)) { throw "The app exited early with code $($app.ExitCode)" }
+          $app.Kill()
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dberd-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+            --title "dberd $GITHUB_REF_NAME" -- *

@@ -103,6 +103,12 @@ This also makes packages for your system, in `src-tauri/target/release/bundle`: 
 and an MSI on Windows, an AppImage and a `.deb` on Linux. The first Linux build downloads the
 AppImage tools from GitHub.
 
+### Releases
+
+GitHub Actions builds the Linux and Windows packages (`.github/workflows/release.yml`). To release,
+set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`,
+commit, then push a matching tag such as `v1.2.3`. That creates a draft release to check and publish.
+
 ## Project layout
 
 ```
