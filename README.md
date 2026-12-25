@@ -4,9 +4,71 @@
 draws an interactive entity relationship diagram. It also reviews the schema for common
 problems. Built with Tauri: the interface is plain HTML/CSS/JS and the backend is Rust.
 
-Supports **PostgreSQL**, **MySQL / MariaDB** and **SQLite**.
+Supports **PostgreSQL**, **MySQL / MariaDB** and **SQLite**. Runs on Windows and Linux.
 
-Runs on Windows and Linux.
+![The diagram of a PostgreSQL database, with the table list on the left](docs/screenshots/overview.png)
+
+## Features
+
+- **Diagram:** tables, columns, types, keys and relationships in crow's foot notation. Dashed
+  lines are optional (nullable) foreign keys.
+- **Arrange it your way:** automatic layouts, or drag tables where you want them. Positions and
+  hidden tables are remembered for each connection.
+- **Table and relationship details:** columns, defaults, indexes, checks, estimated rows and size,
+  and what references what.
+- **Schema review:** finds missing primary keys, foreign keys without an index, mismatched types,
+  duplicate or redundant indexes, likely missing foreign keys and more.
+- **Export:** PNG, SVG, Mermaid, DBML, a Markdown data dictionary or JSON.
+- **Read-only:** it reads the system catalog and never changes your data.
+- **Light and dark themes**, following your system by default.
+
+## Using dberd
+
+### 1. Connect
+
+Click **Connect** (Ctrl+O), choose the database type and fill in the details. For PostgreSQL and
+MySQL you can use a connection URL instead; for SQLite, pick the file. Tick **Remember password**
+to keep it in your system's credential store. Connections you use are listed on the left:
+double-click one to connect again, or click × to forget it.
+
+![The connect dialog with a saved connection](docs/screenshots/connect.png)
+
+Then choose which schemas to include and click **Build diagram**. A SQLite file opens directly.
+
+### 2. Explore the diagram
+
+- Drag the background to pan, scroll to zoom, and press Ctrl+0 to fit everything in the window.
+- Drag a table to move it. **Auto layout** (Ctrl+L) arranges them all again, in the style chosen
+  under **Layout**.
+- Use **Show** to draw all columns, only keys or only table names, and **Types** to show or hide
+  column types.
+- In the **Tables** list, filter by table or column name (Ctrl+F), untick a table to hide it, or
+  click one to jump to it.
+
+Click a table to highlight its relationships and open its details. **Show only related** (or a
+double-click on the table) hides everything else; **Show all** in the table list brings it back. Click a line to see what that
+relationship means and what happens on delete and update.
+
+![A selected table with its related tables highlighted and its details on the right](docs/screenshots/table.png)
+
+### 3. Review the schema
+
+The **Analysis** tab shows totals and a list of warnings and suggestions. Click one to go to the
+table it's about.
+
+![The Analysis tab with one warning and one suggestion](docs/screenshots/analysis.png)
+
+### 4. Export and refresh
+
+**Export** saves the diagram as an image, or the schema as Mermaid, DBML, Markdown or JSON. Hidden
+tables are left out. After changing the database, press Ctrl+R to reload the schema; your
+arrangement is kept.
+
+The half-filled circle in the toolbar switches between the system, light and dark themes.
+
+![The same diagram in the dark theme](docs/screenshots/dark.png)
+
+## Download size
 
 Windows release builds are small: a 2.7 MB installer (NSIS), a 4.2 MB MSI or a 6.6 MB standalone exe,
 about 7 MB once installed. On Linux the binary is about 9 MB and the `.deb` about 4 MB; the
@@ -41,7 +103,7 @@ This also makes packages for your system, in `src-tauri/target/release/bundle`: 
 and an MSI on Windows, an AppImage and a `.deb` on Linux. The first Linux build downloads the
 AppImage tools from GitHub.
 
-## Layout
+## Project layout
 
 ```
 src/                         the interface (plain HTML/CSS/JS, no bundler)
